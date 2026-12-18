@@ -18,23 +18,23 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Unzip project if needed
+      - name: Apply project zip (if uploaded)
         run: |
-          if [ -z "$(find . -name settings.gradle.kts | head -n1)" ]; then
-            z=$(find . -iname '*.zip' | head -n1)
-            if [ -n "$z" ]; then
-              echo "Unzipping $z"
-              unzip -o "$z" -d _proj
-            fi
+          z=$(find . -maxdepth 3 -iname 'SiteGrab*.zip' -not -path './.git/*' | head -n1)
+          if [ -n "$z" ]; then
+            echo "Applying $z"
+            unzip -o "$z" -d .
+          else
+            echo "No zip found, using repo files"
           fi
 
       - name: Find project folder
         id: find
         run: |
           ls -la
-          f=$(find . -name settings.gradle.kts | head -n1)
+          f=$(find . -name settings.gradle.kts -not -path './.git/*' | awk '{print length($0) " " $0}' | sort -n | head -n1 | cut -d' ' -f2-)
           if [ -z "$f" ]; then
-            echo "NO GRADLE FILES IN REPO - upload the project files"
+            echo "NO GRADLE FILES IN REPO - upload the project files or SiteGrab.zip"
             exit 1
           fi
           echo "Found: $f"
@@ -49,7 +49,7 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --console=plain -p "${{ steps.find.outputs.dir }}"
+        run: gradle assembleDebug --no-daemon --console=plain --stacktrace -p "${{ steps.find.outputs.dir }}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
